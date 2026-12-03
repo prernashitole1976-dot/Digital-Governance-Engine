@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Digital Governance Engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/react@18/umd/react.development.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<style>
+  /* ── DESIGN SYSTEM ── */
+  :root {
+    --bg:        #0b0f14;
+    --surface:   #131820;
+    --surface2:  #1a2130;
+    --border:    #1f2d40;
+    --accent:    #00d4a0;
+    --accent2:   #0090ff;
+    --warn:      #ff6b35;
+    --text:      #e8edf2;
+    --muted:     #607080;
+    --heading-font: 'DM Serif Display', serif;
+    --body-font:    'Instrument Sans', sans-serif;
+    --mono-font:    'IBM Plex Mono', monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--body-font);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── LAYOUT ── */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 240px; min-height: 100vh; flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; padding: 28px 16px;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  }
+  .sidebar-logo {
+    font-family: var(--heading-font);
+    font-size: 20px; color: var(--accent);
+    margin-bottom: 8px; line-height: 1.2;
+  }
+  .sidebar-subtitle { font-size: 11px; color: var(--muted); margin-bottom: 32px; }
+  .nav-section { font-size: 10px; letter-spacing: 1.5px; color: var(--muted); text-transform: uppercase; margin: 20px 0 8px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px; border-radius: 8px; cursor: pointer;
+    font-size: 14px; color: var(--muted); transition: all .15s;
+    margin-bottom: 2px;
+  }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: rgba(0,212,160,.1); color: var(--accent); }
+  .nav-item .icon { font-size: 16px; width: 20px; text-align: center; }
+  .sidebar-footer { margin-top: auto; padding-top: 20px; border-top: 1px solid var(--border); }
+  .user-pill {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    background: var(--surface2); border-radius: 10px;
+  }
+  .user-avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600; color: #000; flex-shrink: 0;
+  }
+  .user-name { font-size: 13px; font-weight: 500; }
+  .user-role { font-size: 11px; color: var(--muted); }
+
+  .main { flex: 1; padding: 32px 36px; overflow-y: auto; }
+  .page-header { margin-bottom: 28px; }
+  .page-title { font-family: var(--heading-font); font-size: 32px; color: var(--text); margin-bottom: 6px; }
+  .page-sub { font-size: 14px; color: var(--muted); }
+
+  /* ── AUTH SCREEN ── */
+  .auth-screen {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 20% 50%, rgba(0,212,160,.06) 0%, transparent 60%),
+                radial-gradient(ellipse at 80% 20%, rgba(0,144,255,.05) 0%, transparent 50%),
+                var(--bg);
+  }
+  .auth-card {
+    width: 420px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 16px;
+    padding: 40px; box-shadow: 0 32px 80px rgba(0,0,0,.5);
+  }
+  .auth-logo { font-family: var(--heading-font); font-size: 26px; color: var(--accent); margin-bottom: 6px; }
+  .auth-tagline { font-size: 13px; color: var(--muted); margin-bottom: 32px; }
+  .tab-row { display: flex; gap: 4px; background: var(--bg); border-radius: 10px; padding: 4px; margin-bottom: 28px; }
+  .tab-btn {
+    flex: 1; padding: 8px; border: none; background: transparent; border-radius: 7px;
+    font-family: var(--body-font); font-size: 14px; color: var(--muted); cursor: pointer; transition: all .15s;
+  }
+  .tab-btn.active { background: var(--surface2); color: var(--text); }
+
+  /* ── FORM ELEMENTS ── */
+  .field { margin-bottom: 18px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; letter-spacing: .5px; }
+  .field input, .field select, .field textarea {
+    width: 100%; padding: 10px 14px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text); font-family: var(--body-font); font-size: 14px;
+    outline: none; transition: border .15s;
+    -webkit-appearance: none;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); }
+  .field select option { background: var(--surface); }
+  .btn {
+    padding: 10px 20px; border: none; border-radius: 8px;
+    font-family: var(--body-font); font-size: 14px; font-weight: 500;
+    cursor: pointer; transition: all .15s;
+  }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-primary:hover { filter: brightness(1.1); }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--accent); }
+  .btn-danger { background: rgba(255,107,53,.15); color: var(--warn); border: 1px solid rgba(255,107,53,.3); }
+  .btn-danger:hover { background: rgba(255,107,53,.25); }
+  .btn-full { width: 100%; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* ── STAT CARDS ── */
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; margin-bottom: 28px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+    transition: border-color .15s;
+  }
+  .stat-card:hover { border-color: var(--accent); }
+  .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+  .stat-value { font-family: var(--mono-font); font-size: 28px; color: var(--accent); font-weight: 500; }
+  .stat-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 24px; margin-bottom: 20px;
+  }
+  .card-title { font-size: 15px; font-weight: 600; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+  /* ── TABLE ── */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { text-align: left; padding: 10px 14px; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
+  tbody td { padding: 12px 14px; border-bottom: 1px solid rgba(31,45,64,.5); }
+  tbody tr:hover td { background: var(--surface2); }
+  tbody tr:last-child td { border-bottom: none; }
+
+  /* ── STATUS BADGES ── */
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 100px; font-size: 11px; font-weight: 500;
+    font-family: var(--mono-font);
+  }
+  .badge-approved { background: rgba(0,212,160,.12); color: var(--accent); }
+  .badge-rejected { background: rgba(255,107,53,.12); color: var(--warn); }
+  .badge-pending  { background: rgba(0,144,255,.12); color: var(--accent2); }
+  .badge-overridden { background: rgba(160,100,255,.12); color: #b08fff; }
+  .badge-admin    { background: rgba(255,107,53,.12); color: var(--warn); }
+  .badge-researcher { background: rgba(0,144,255,.12); color: var(--accent2); }
+  .badge-citizen  { background: rgba(96,112,128,.15); color: var(--muted); }
+  .badge-government_official { background: rgba(0,212,160,.12); color: var(--accent); }
+
+  /* ── PROGRESS BAR ── */
+  .prog-bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 3px; transition: width .4s; }
+
+  /* ── ALERTS ── */
+  .alert { padding: 12px 16px; border-radius: 8px; font-size: 13px; margin-bottom: 16px; }
+  .alert-success { background: rgba(0,212,160,.1); border: 1px solid rgba(0,212,160,.3); color: var(--accent); }
+  .alert-error   { background: rgba(255,107,53,.1); border: 1px solid rgba(255,107,53,.3); color: var(--warn); }
+  .alert-info    { background: rgba(0,144,255,.1); border: 1px solid rgba(0,144,255,.3); color: var(--accent2); }
+
+  /* ── CHART ── */
+  .chart-container { position: relative; height: 220px; }
+
+  /* ── RESOURCE CARD ── */
+  .resource-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .resource-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px; transition: border-color .15s;
+  }
+  .resource-card:hover { border-color: var(--accent); }
+  .resource-name { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .resource-desc { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
+  .resource-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .priority-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+
+  /* ── SPINNER ── */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner { width: 20px; height: 20px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .6s linear infinite; display: inline-block; }
+
+  /* ── REP SCORE ── */
+  .rep-ring {
+    width: 80px; height: 80px; border-radius: 50%;
+    background: conic-gradient(var(--accent) calc(var(--rep)*360deg), var(--border) 0);
+    display: flex; align-items: center; justify-content: center; position: relative;
+  }
+  .rep-inner {
+    width: 62px; height: 62px; border-radius: 50%;
+    background: var(--surface); display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono-font); font-size: 14px; font-weight: 500; color: var(--accent);
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ── API LAYER ─────────────────────────────────────────────────────────────────
+const BASE_URL = "http://localhost:8000"; // Change to your deployed URL
+
+const api = {
+  async call(method, path, body, token) {
+    const headers = { "Content-Type": "application/json" };
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    const res = await fetch(`${BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Request failed");
+    return data;
+  },
+  get:    (p, t)    => api.call("GET",    p, null, t),
+  post:   (p, b, t) => api.call("POST",   p, b,    t),
+  patch:  (p, b, t) => api.call("PATCH",  p, b,    t),
+  delete: (p, t)    => api.call("DELETE", p, null, t),
+};
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+const fmtDate  = d => new Date(d).toLocaleDateString("en-IN", { day:"2-digit", month:"short", year:"numeric" });
+const fmtNum   = n => Number(n).toFixed(2);
+const initials = s => s ? s.slice(0,2).toUpperCase() : "?";
+
+const priorityColor = p => {
+  if (p >= 5) return "#ff4757"; if (p >= 4) return "#ff6b35";
+  if (p >= 3) return "#ffd700"; if (p >= 2) return "#0090ff";
+  return "#607080";
+};
+
+function StatusBadge({ status }) {
+  const map = { approved:"badge-approved", rejected:"badge-rejected", pending:"badge-pending", overridden:"badge-overridden" };
+  return <span className={`badge ${map[status] || "badge-pending"}`}>{status}</span>;
+}
+function RoleBadge({ role }) {
+  const map = { admin:"badge-admin", researcher:"badge-researcher", citizen:"badge-citizen", government_official:"badge-government_official" };
+  return <span className={`badge ${map[role] || "badge-citizen"}`}>{role?.replace("_"," ")}</span>;
+}
+
+// ── CHART COMPONENT ───────────────────────────────────────────────────────────
+function BarChart({ data, labelKey, valueKey, color="#00d4a0", title }) {
+  const ref = useRef(null);
+  const inst = useRef(null);
+  useEffect(() => {
+    if (!data || !ref.current) return;
+    if (inst.current) inst.current.destroy();
+    inst.current = new Chart(ref.current, {
+      type: "bar",
+      data: {
+        labels: data.map(d => d[labelKey]),
+        datasets: [{ data: data.map(d => d[valueKey]), backgroundColor: color + "80", borderColor: color, borderWidth: 1, borderRadius: 5 }],
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: "#607080", font: { family:"IBM Plex Mono", size:11 } }, grid: { color: "#1f2d40" } },
+          y: { ticks: { color: "#607080", font: { family:"IBM Plex Mono", size:11 } }, grid: { color: "#1f2d40" } },
+        },
+      },
+    });
+    return () => inst.current?.destroy();
+  }, [data]);
+  return (
+    <div className="card">
+      <div className="card-title">📊 {title}</div>
+      <div className="chart-container"><canvas ref={ref}/></div>
+    </div>
+  );
+}
+
+// ── AUTH SCREENS ──────────────────────────────────────────────────────────────
+function AuthScreen({ onLogin }) {
+  const [tab, setTab]     = useState("login");
+  const [form, setForm]   = useState({ username:"", email:"", password:"", role:"citizen" });
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const update = f => setForm(p => ({ ...p, ...f });
+
+  async function handleSubmit() {
+    setError(""); setLoading(true);
+    try {
+      let data;
+      if (tab === "login") {
+        data = await api.post("/api/auth/login", { username: form.username, password: form.password });
+      } else {
+        data = await api.post("/api/auth/register", form);
+      }
+      onLogin(data);
+    } catch(e) { setError(e.message); }
+    setLoading(false);
+  }
+
+  return (
+    <div className="auth-screen">
+      <div className="auth-card">
+        <div className="auth-logo">⚖ Governance Engine</div>
+        <div className="auth-tagline">Fair, transparent resource allocation</div>
+
+        <div className="tab-row">
+          {["login","register"].map(t => (
+            <button key={t} className={`tab-btn ${tab===t?"active":""}`} onClick={()=>setTab(t)}>
+              {t === "login" ? "Sign In" : "Register"}
+            </button>
+          ))}
+        </div>
+
+        {error && <div className="alert alert-error">⚠ {error}</div>}
+
+        <div className="field"><label>USERNAME</label><input value={form.username} onChange={e=>update({username:e.target.value})} placeholder="e.g. jsmith"/></div>
+        {tab==="register" && <div className="field"><label>EMAIL</label><input type="email" value={form.email} onChange={e=>update({email:e.target.value})} placeholder="you@example.com"/></div>}
+        <div className="field"><label>PASSWORD</label><input type="password" value={form.password} onChange={e=>update({password:e.target.value})} placeholder="••••••"/></div>
+        {tab==="register" && (
+          <div className="field">
+            <label>ROLE</label>
+            <select value={form.role} onChange={e=>update({role:e.target.value})}>
+              <option value="citizen">Citizen</option>
+              <option value="researcher">Researcher</option>
+              <option value="government_official">Government Official</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+        )}
+
+        <button className="btn btn-primary btn-full" onClick={handleSubmit} disabled={loading}>
+          {loading ? <span className="spinner"/> : tab==="login" ? "Sign In →" : "Create Account →"}
+        </button>
+
+        <div style={{textAlign:"center", marginTop:16, fontSize:13, color:"var(--muted)"}}>
+          {tab==="login" ? "No account? " : "Have an account? "}
+          <span style={{color:"var(--accent)", cursor:"pointer"}} onClick={()=>setTab(tab==="login"?"register":"login")}>
+            {tab==="login" ? "Register" : "Sign in"}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── DASHBOARD PAGE ─────────────────────────────────────────────────────────────
+function DashboardPage({ token, user }) {
+  const [summary, setSummary]   = useState(null);
+  const [resUsage, setResUsage] = useState([]);
+  const [over, setOver]         = useState([]);
+
+  useEffect(() => {
+    api.get("/api/analytics/summary", token).then(setSummary).catch(()=>{});
+    api.get("/api/analytics/resources-usage", token).then(setResUsage).catch(()=>{});
+    api.get("/api/analytics/requests-over-time", token).then(setOver).catch(()=>{});
+  }, []);
+
+  const stats = summary ? [
+    { label:"Total Users",    value: summary.total_users,     sub:"registered accounts" },
+    { label:"Resources",      value: summary.total_resources, sub:"active in system" },
+    { label:"Requests",       value: summary.total_requests,  sub:"all time" },
+    { label:"Approved",       value: summary.approved_requests, sub:"allocations" },
+    { label:"Avg Fairness",   value: (summary.avg_fairness_score*100).toFixed(1)+"%", sub:"score" },
+    { label:"Flagged Users",  value: summary.flagged_users,   sub:"under review" },
+  ] : [];
+
+  const repPct = user?.reputation_score || 0;
+
+  return (
+    <div>
+      <div className="page-header">
+        <div className="page-title">Dashboard</div>
+        <div className="page-sub">Real-time governance metrics</div>
+      </div>
+
+      <div style={{display:"flex", alignItems:"center", gap:24, marginBottom:28}}>
+        <div className="card" style={{margin:0, display:"flex", gap:20, alignItems:"center", flex:1}}>
+          <div className="rep-ring" style={{"--rep": repPct}}>
+            <div className="rep-inner">{(repPct*100).toFixed(0)}%</div>
+          </div>
+          <div>
+            <div style={{fontSize:13, color:"var(--muted)", marginBottom:4}}>YOUR REPUTATION SCORE</div>
+            <div style={{fontSize:24, fontFamily:"var(--mono-font)", color:"var(--accent)"}}>{fmtNum(repPct)}</div>
+            <div style={{fontSize:12, color:"var(--muted)"}}>Higher score → better allocation priority</div>
+          </div>
+        </div>
+      </div>
+
+      {summary && <div className="stat-grid">
+        {stats.map(s => (
+          <div key={s.label} className="stat-card">
+            <div className="stat-label">{s.label}</div>
+            <div className="stat-value">{s.value}</div>
+            <div className="stat-sub">{s.sub}</div>
+          </div>
+        ))}
+      </div>}
+
+      <div className="card-grid">
+        <BarChart data={resUsage}  labelKey="name"  valueKey="utilisation_pct" title="Resource Utilisation (%)" color="#00d4a0"/>
+        <BarChart data={over}      labelKey="day"   valueKey="count"           title="Requests Over Time"       color="#0090ff"/>
+      </div>
+    </div>
+  );
+}
+
+// ── RESOURCES PAGE ─────────────────────────────────────────────────────────────
+function ResourcesPage({ token, user }) {
+  const [resources, setResources] = useState([]);
+  const [showForm, setShowForm]   = useState(false);
+  const [form, setForm]           = useState({ name:"", description:"", total_capacity:"", per_user_limit:"", priority_level:1 });
+  const [msg, setMsg]             = useState(null);
+
+  const load = () => api.get("/api/resources", token).then(setResources).catch(()=>{});
+  useEffect(() => { load(); }, []);
+
+  const update = f => setForm(p => ({ ...p, ...f }));
+
+  async function createResource() {
+    try {
+      await api.post("/api/resources", {
+        ...form,
+        total_capacity: parseFloat(form.total_capacity),
+        per_user_limit: parseFloat(form.per_user_limit),
+        priority_level: parseInt(form.priority_level),
+      }, token);
+      setMsg({ type:"success", text:"Resource created!" });
+      setShowForm(false);
+      setForm({ name:"", description:"", total_capacity:"", per_user_limit:"", priority_level:1 });
+      load();
+    } catch(e) { setMsg({ type:"error", text:e.message }); }
+  }
+
+  return (
+    <div>
+      <div className="page-header" style={{display:"flex", justifyContent:"space-between", alignItems:"flex-start"}}>
+        <div>
+          <div className="page-title">Resources</div>
+          <div className="page-sub">Available public resources</div>
+        </div>
+        {user?.role === "admin" && (
+          <button className="btn btn-primary" onClick={()=>setShowForm(!showForm)}>+ Add Resource</button>
+        )}
+      </div>
+
+      {msg && <div className={`alert alert-${msg.type}`}>{msg.text}</div>}
+
+      {showForm && (
+        <div className="card">
+          <div className="card-title">New Resource</div>
+          <div className="card-grid">
+            <div className="field"><label>NAME</label><input value={form.name} onChange={e=>update({name:e.target.value})} placeholder="e.g. Dataset A"/></div>
+            <div className="field"><label>DESCRIPTION</label><input value={form.description} onChange={e=>update({description:e.target.value})}/></div>
+            <div className="field"><label>TOTAL CAPACITY</label><input type="number" value={form.total_capacity} onChange={e=>update({total_capacity:e.target.value})}/></div>
+            <div className="field"><label>PER-USER LIMIT</label><input type="number" value={form.per_user_limit} onChange={e=>update({per_user_limit:e.target.value})}/></div>
+            <div className="field">
+              <label>PRIORITY LEVEL (1-5)</label>
+              <select value={form.priority_level} onChange={e=>update({priority_level:e.target.value})}>
+                {[1,2,3,4,5].map(n => <option key={n} value={n}>{n} - {["Low","Below Normal","Normal","High","Critical"][n-1]}</option>)}
+              </select>
+            </div>
+          </div>
+          <div style={{display:"flex", gap:10, marginTop:8}}>
+            <button className="btn btn-primary" onClick={createResource}>Create Resource</button>
+            <button className="btn btn-secondary" onClick={()=>setShowForm(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+
+      <div className="resource-cards">
+        {resources.map(r => {
+          const pct = r.total_capacity ? (r.used_capacity / r.total_capacity) : 0;
+          const fillColor = pct > 0.8 ? "#ff6b35" : pct > 0.5 ? "#ffd700" : "#00d4a0";
+          return (
+            <div key={r.id} className="resource-card">
+              <div style={{display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:8}}>
+                <div className="resource-name">{r.name}</div>
+                <span style={{fontSize:11, color:priorityColor(r.priority_level), fontFamily:"var(--mono-font)"}}>
+                  <span className="priority-dot" style={{background:priorityColor(r.priority_level)}}/>P{r.priority_level}
+                </span>
+              </div>
+              <div className="resource-desc">{r.description || "No description"}</div>
+              <div className="resource-meta">
+                <span>Used: <b style={{color:"var(--text)"}}>{fmtNum(r.used_capacity)}</b></span>
+                <span>Total: <b style={{color:"var(--text)"}}>{fmtNum(r.total_capacity)}</b></span>
+              </div>
+              <div className="prog-bar" style={{marginBottom:8}}>
+                <div className="prog-fill" style={{width:`${pct*100}%`, background:fillColor}}/>
+              </div>
+              <div style={{fontSize:11, color:"var(--muted)"}}>
+                Per-user limit: <span style={{fontFamily:"var(--mono-font)", color:"var(--text)"}}>{fmtNum(r.per_user_limit)}</span>
+              </div>
+            </div>
+          );
+        })}
+        {resources.length === 0 && <div style={{color:"var(--muted)", fontSize:14}}>No resources available yet.</div>}
+      </div>
+    </div>
+  );
+}
+
+// ── REQUEST PAGE ───────────────────────────────────────────────────────────────
+function RequestPage({ token }) {
+  const [resources, setResources]   = useState([]);
+  const [resourceId, setResourceId] = useState("");
+  const [amount, setAmount]         = useState("");
+  const [result, setResult]         = useState(null);
+  const [loading, setLoading]       = useState(false);
+
+  useEffect(() => { api.get("/api/resources", token).then(setResources); }, []);
+
+  async function submitRequest() {
+    setLoading(true); setResult(null);
+    try {
+      const res = await api.post("/api/requests", { resource_id: parseInt(resourceId), requested_amount: parseFloat(amount) }, token);
+      setResult({ type: res.status === "approved" ? "success" : "error", data: res });
+    } catch(e) { setResult({ type:"error", data:{ rejection_reason: e.message } }); }
+    setLoading(false);
+  }
+
+  const selected = resources.find(r => r.id === parseInt(resourceId));
+
+  return (
+    <div>
+      <div className="page-header">
+        <div className="page-title">Request Resource</div>
+        <div className="page-sub">The Fairness Engine evaluates every request</div>
+      </div>
+
+      <div style={{maxWidth:520}}>
+        <div className="card">
+          <div className="card-title">📋 New Allocation Request</div>
+
+          <div className="field">
+            <label>RESOURCE</label>
+            <select value={resourceId} onChange={e=>setResourceId(e.target.value)}>
+              <option value="">Select a resource...</option>
+              {resources.map(r => (
+                <option key={r.id} value={r.id}>{r.name} (Available: {fmtNum(r.total_capacity - r.used_capacity)})</option>
+              ))}
+            </select>
+          </div>
+
+          {selected && (
+            <div style={{background:"var(--bg)", borderRadius:8, padding:"12px 14px", marginBottom:18, fontSize:13}}>
+              <div style={{color:"var(--muted)", marginBottom:6}}>Resource Info</div>
+              <div style={{display:"flex", gap:20, flexWrap:"wrap"}}>
+                <span>Capacity: <b style={{color:"var(--accent)"}}>{fmtNum(selected.total_capacity)}</b></span>
+                <span>Used: <b style={{color:"var(--warn)"}}>{fmtNum(selected.used_capacity)}</b></span>
+                <span>Your limit: <b style={{color:"var(--accent2)"}}>{fmtNum(selected.per_user_limit)}</b></span>
+              </div>
+            </div>
+          )}
+
+          <div className="field">
+            <label>AMOUNT REQUESTED</label>
+            <input type="number" min="0" step="0.1" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="e.g. 10"/>
+          </div>
+
+          <div style={{background:"rgba(0,212,160,.05)", border:"1px solid rgba(0,212,160,.15)", borderRadius:8, padding:"12px 14px", marginBottom:18, fontSize:12, color:"var(--muted)"}}>
+            ⚖ The Fairness Engine considers your role priority, reputation score, past usage, and current resource demand.
+          </div>
+
+          <button className="btn btn-primary btn-full" onClick={submitRequest} disabled={!resourceId || !amount || loading}>
+            {loading ? <><span className="spinner" style={{width:14,height:14}}/> Evaluating...</> : "Submit Request →"}
+          </button>
+        </div>
+
+        {result && (
+          <div className={`card`} style={{borderColor: result.type==="success" ? "var(--accent)" : "var(--warn)"}}>
+            <div className="card-title">{result.type==="success" ? "✅ Request Processed" : "❌ Request Outcome"}</div>
+            {result.data && (
+              <div style={{display:"grid", gap:10, fontSize:13}}>
+                <div style={{display:"flex", justifyContent:"space-between"}}>
+                  <span style={{color:"var(--muted)"}}>Status</span>
+                  <StatusBadge status={result.data.status}/>
+                </div>
+                <div style={{display:"flex", justifyContent:"space-between"}}>
+                  <span style={{color:"var(--muted)"}}>Fairness Score</span>
+                  <span style={{fontFamily:"var(--mono-font)", color:"var(--accent)"}}>{(result.data.fairness_score*100).toFixed(1)}%</span>
+                </div>
+                <div style={{display:"flex", justifyContent:"space-between"}}>
+                  <span style={{color:"var(--muted)"}}>Allocated</span>
+                  <span style={{fontFamily:"var(--mono-font)"}}>{fmtNum(result.data.allocated_amount)}</span>
+                </div>
+                {result.data.rejection_reason && (
+                  <div style={{padding:"10px 12px", background:"rgba(255,107,53,.08)", borderRadius:8, color:"var(--warn)", fontSize:12}}>
+                    {result.data.rejection_reason}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── HISTORY PAGE ───────────────────────────────────────────────────────────────
+function HistoryPage({ token }) {
+  const [requests, setRequests] = useState([]);
+  useEffect(() => { api.get("/api/users/me/requests", token).then(setRequests).catch(()=>{}); }, []);
+
+  return (
+    <div>
+      <div className="page-header">
+        <div className="page-title">Usage History</div>
+        <div className="page-sub">All your resource allocation requests</div>
+      </div>
+
+      <div className="card">
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>Resource</th><th>Requested</th><th>Allocated</th><th>Fairness</th><th>Status</th><th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {requests.map(r => (
+                <tr key={r.id}>
+                  <td style={{fontFamily:"var(--mono-font)", color:"var(--muted)"}}>{r.id}</td>
+                  <td>{r.resource_id}</td>
+                  <td style={{fontFamily:"var(--mono-font)"}}>{fmtNum(r.requested_amount)}</td>
+                  <td style={{fontFamily:"var(--mono-font)", color:"var(--accent)"}}>{fmtNum(r.allocated_amount)}</td>
+                  <td style={{fontFamily:"var(--mono-font)"}}>{(r.fairness_score*100).toFixed(1)}%</td>
+                  <td><StatusBadge status={r.status}/></td>
+                  <td style={{color:"var(--muted)", fontSize:12}}>{fmtDate(r.created_at)}</td>
+                </tr>
+              ))}
+              {requests.length === 0 && (
+                <tr><td colSpan={7} style={{textAlign:"center", color:"var(--muted)", padding:24}}>No requests yet.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── ADMIN PAGE ─────────────────────────────────────────────────────────────────
+function AdminPage({ token }) {
+  const [users, setUsers]         = useState([]);
+  const [requests, setRequests]   = useState([]);
+  const [auditLog, setAuditLog]   = useState([]);
+  const [tab, setTab]             = useState("users");
+  const [msg, setMsg]             = useState(null);
+
+  const loadAll = () => {
+    api.get("/api/admin/users", token).then(setUsers).catch(()=>{});
+    api.get("/api/requests", token).then(setRequests).catch(()=>{});
+    api.get("/api/admin/audit-log", token).then(setAuditLog).catch(()=>{});
+  };
+  useEffect(loadAll, []);
+
+  async function toggleFlag(user) {
+    try {
+      await api.patch(`/api/admin/users/${user.id}`, { is_flagged: !user.is_flagged }, token);
+      setMsg({ type:"success", text:`User ${user.username} ${user.is_flagged?"unflagged":"flagged"}.` });
+      loadAll();
+    } catch(e) { setMsg({ type:"error", text:e.message }); }
+  }
+
+  async function overrideRequest(req) {
+    const note = window.prompt("Admin note for override:", "Admin override");
+    if (note === null) return;
+    try {
+      await api.patch(`/api/admin/requests/${req.id}/override`, { status:"overridden", admin_note:note }, token);
+      setMsg({ type:"success", text:`Request #${req.id} overridden.` });
+      loadAll();
+    } catch(e) { setMsg({ type:"error", text:e.message }); }
+  }
+
+  return (
+    <div>
+      <div className="page-header">
+        <div className="page-title">Admin Panel</div>
+        <div className="page-sub">Manage users, requests, and audit logs</div>
+      </div>
+
+      {msg && <div className={`alert alert-${msg.type}`}>{msg.text}</div>}
+
+      <div className="tab-row" style={{maxWidth:400, marginBottom:20}}>
+        {["users","requests","audit"].map(t => (
+          <button key={t} className={`tab-btn ${tab===t?"active":""}`} onClick={()=>setTab(t)}>
+            {t.charAt(0).toUpperCase()+t.slice(1)}
+          </button>
+        ))}
+      </div>
+
+      {tab==="users" && (
+        <div className="card">
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>ID</th><th>Username</th><th>Email</th><th>Role</th><th>Reputation</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody>
+                {users.map(u => (
+                  <tr key={u.id}>
+                    <td style={{fontFamily:"var(--mono-font)", color:"var(--muted)"}}>{u.id}</td>
+                    <td style={{fontWeight:500}}>{u.username}</td>
+                    <td style={{color:"var(--muted)", fontSize:12}}>{u.email}</td>
+                    <td><RoleBadge role={u.role}/></td>
+                    <td style={{fontFamily:"var(--mono-font)"}}>{(u.reputation_score*100).toFixed(0)}%</td>
+                    <td>
+                      {u.is_flagged && <span className="badge badge-rejected">Flagged</span>}
+                      {!u.is_active && <span className="badge" style={{background:"rgba(96,112,128,.2)", color:"var(--muted)"}}>Inactive</span>}
+                      {u.is_active && !u.is_flagged && <span className="badge badge-approved">Active</span>}
+                    </td>
+                    <td>
+                      <button className={`btn ${u.is_flagged ? "btn-secondary" : "btn-danger"}`} style={{fontSize:12, padding:"4px 10px"}} onClick={()=>toggleFlag(u)}>
+                        {u.is_flagged ? "Unflag" : "Flag"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {tab==="requests" && (
+        <div className="card">
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>#</th><th>User</th><th>Resource</th><th>Requested</th><th>Allocated</th><th>Status</th><th>Fairness</th><th>Actions</th></tr></thead>
+              <tbody>
+                {requests.map(r => (
+                  <tr key={r.id}>
+                    <td style={{fontFamily:"var(--mono-font)", color:"var(--muted)"}}>{r.id}</td>
+                    <td>{r.user_id}</td>
+                    <td>{r.resource_id}</td>
+                    <td style={{fontFamily:"var(--mono-font)"}}>{fmtNum(r.requested_amount)}</td>
+                    <td style={{fontFamily:"var(--mono-font)", color:"var(--accent)"}}>{fmtNum(r.allocated_amount)}</td>
+                    <td><StatusBadge status={r.status}/></td>
+                    <td style={{fontFamily:"var(--mono-font)"}}>{(r.fairness_score*100).toFixed(1)}%</td>
+                    <td>
+                      {r.status !== "overridden" && (
+                        <button className="btn btn-secondary" style={{fontSize:12, padding:"4px 10px"}} onClick={()=>overrideRequest(r)}>Override</button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {tab==="audit" && (
+        <div className="card">
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>ID</th><th>Actor</th><th>Action</th><th>Detail</th><th>Time</th></tr></thead>
+              <tbody>
+                {auditLog.map(l => (
+                  <tr key={l.id}>
+                    <td style={{fontFamily:"var(--mono-font)", color:"var(--muted)"}}>{l.id}</td>
+                    <td>{l.actor_id || "—"}</td>
+                    <td><span className="badge badge-pending" style={{fontSize:10}}>{l.action}</span></td>
+                    <td style={{maxWidth:300, fontSize:12, color:"var(--muted)"}}>{l.detail}</td>
+                    <td style={{fontSize:12, color:"var(--muted)"}}>{fmtDate(l.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── ROOT APP ──────────────────────────────────────────────────────────────────
+function App() {
+  const [token, setToken]   = useState(localStorage.getItem("dge_token") || "");
+  const [user, setUser]     = useState(null);
+  const [page, setPage]     = useState("dashboard");
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!token) return;
+    setLoading(true);
+    api.get("/api/users/me", token)
+      .then(u => { setUser(u); setLoading(false); })
+      .catch(() => { setToken(""); localStorage.removeItem("dge_token"); setLoading(false); });
+  }, [token]);
+
+  function onLogin(data) {
+    localStorage.setItem("dge_token", data.access_token);
+    setToken(data.access_token);
+  }
+
+  function logout() {
+    localStorage.removeItem("dge_token");
+    setToken(""); setUser(null); setPage("dashboard");
+  }
+
+  if (!token) return <AuthScreen onLogin={onLogin}/>;
+  if (loading) return (
+    <div style={{minHeight:"100vh", display:"flex", alignItems:"center", justifyContent:"center"}}>
+      <div className="spinner" style={{width:40, height:40}}/>
+    </div>
+  );
+
+  const navItems = [
+    { id:"dashboard", icon:"◈", label:"Dashboard" },
+    { id:"resources", icon:"⬡", label:"Resources" },
+    { id:"request",   icon:"⊕", label:"Request" },
+    { id:"history",   icon:"◷", label:"History" },
+    ...(user?.role === "admin" ? [{ id:"admin", icon:"⚙", label:"Admin" }] : []),
+  ];
+
+  return (
+    <div className="app">
+      <aside className="sidebar">
+        <div className="sidebar-logo">⚖ Governance<br/>Engine</div>
+        <div className="sidebar-subtitle">Resource Allocation System</div>
+
+        <div className="nav-section">Navigation</div>
+        {navItems.map(n => (
+          <div key={n.id} className={`nav-item ${page===n.id?"active":""}`} onClick={()=>setPage(n.id)}>
+            <span className="icon">{n.icon}</span> {n.label}
+          </div>
+        ))}
+
+        <div className="sidebar-footer">
+          {user && (
+            <div>
+              <div className="user-pill">
+                <div className="user-avatar">{initials(user.username)}</div>
+                <div>
+                  <div className="user-name">{user.username}</div>
+                  <div className="user-role">{user.role?.replace("_"," ")}</div>
+                </div>
+              </div>
+              <button className="btn btn-secondary btn-full" style={{marginTop:10, fontSize:12}} onClick={logout}>
+                Sign Out
+              </button>
+            </div>
+          )}
+        </div>
+      </aside>
+
+      <main className="main">
+        {page==="dashboard" && <DashboardPage token={token} user={user}/>}
+        {page==="resources" && <ResourcesPage token={token} user={user}/>}
+        {page==="request"   && <RequestPage   token={token}/>}
+        {page==="history"   && <HistoryPage   token={token}/>}
+        {page==="admin"     && user?.role==="admin" && <AdminPage token={token}/>}
+      </main>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
